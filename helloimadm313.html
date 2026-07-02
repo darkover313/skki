@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سِكَّكِي — إدارة المواعيد</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:#0d1a24;
+  color:#f3ead9;
+  font-family:'Tajawal',sans-serif;
+  padding:40px 20px;
+  min-height:100vh;
+}
+.admin-wrap{max-width:800px;margin:0 auto;}
+h1{font-family:'Cairo',sans-serif;color:#e0ac6c;margin-bottom:30px;display:flex;align-items:center;gap:14px;font-size:1.8rem;}
+.back-link{color:#e0ac6c;text-decoration:none;font-size:0.85rem;display:inline-block;margin-bottom:20px;}
+
+.card{
+  background:#1e3a4c;
+  border-radius:16px;
+  padding:24px 28px;
+  margin-bottom:20px;
+  border:1px solid rgba(243,234,217,0.1);
+}
+.card h3{color:#e0ac6c;margin-bottom:16px;font-size:1.1rem;}
+
+.form-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;}
+.form-row .field{flex:1;min-width:150px;}
+.field label{display:block;font-size:0.8rem;color:#a0b4c0;margin-bottom:4px;}
+.field input, .field select{
+  width:100%;padding:10px 14px;border-radius:8px;border:1px solid #2a4a5e;
+  background:#0d1a24;color:#f3ead9;font-family:inherit;font-size:0.9rem;
+}
+.field input:focus, .field select:focus{outline:2px solid #e0ac6c;}
+
+.btn{
+  padding:10px 24px;border-radius:8px;border:none;font-family:'Cairo',sans-serif;
+  font-weight:700;cursor:pointer;transition:.2s;
+}
+.btn-primary{background:#e0ac6c;color:#152532;}
+.btn-primary:hover{background:#c08a4e;}
+.btn-success{background:#4a7c59;color:#fff;}
+.btn-success:hover{background:#3a6248;}
+.btn-danger{background:#b5473f;color:#fff;}
+.btn-danger:hover{background:#8a352f;}
+.btn-warning{background:#b8860b;color:#fff;}
+.btn-warning:hover{background:#9a7209;}
+.btn-sm{padding:6px 14px;font-size:0.8rem;}
+
+.schedule-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 0;border-bottom:1px solid rgba(243,234,217,0.06);
+  flex-wrap:wrap;gap:8px;
+}
+.schedule-item:last-child{border-bottom:none;}
+.schedule-info{display:flex;gap:20px;flex-wrap:wrap;font-size:0.9rem;}
+.schedule-info .time{color:#e0ac6c;font-weight:700;}
+.schedule-info .dest{color:#a0b4c0;}
+.schedule-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+.empty-msg{color:#6a8a9a;text-align:center;padding:30px 0;}
+
+/* نافذة التعديل المنبثقة */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.8);
+  display:none;align-items:center;justify-content:center;
+  z-index:2000;
+}
+.modal-overlay.active{display:flex;}
+.modal-box{
+  background:#1e3a4c;padding:32px 36px;border-radius:16px;
+  max-width:450px;width:90%;border:1px solid rgba(192,138,78,0.3);
+}
+.modal-box h3{color:#e0ac6c;margin-bottom:16px;font-size:1.2rem;}
+.modal-box .form-row{margin-bottom:10px;}
+.modal-actions{display:flex;gap:10px;margin-top:16px;justify-content:flex-end;}
+
+.password-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.85);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;
+}
+.password-box{
+  background:#1e3a4c;padding:40px;border-radius:16px;
+  max-width:400px;width:90%;text-align:center;
+}
+.password-box h2{color:#e0ac6c;margin-bottom:10px;}
+.password-box input{
+  width:100%;padding:12px;border-radius:8px;border:1px solid #2a4a5e;
+  background:#0d1a24;color:#f3ead9;font-size:1rem;margin:16px 0;text-align:center;
+}
+.password-box .btn{width:100%;}
+.error-msg{color:#b5473f;font-size:0.85rem;margin-top:8px;display:none;}
+</style>
+</head>
+<body>
+<div class="admin-wrap">
+
+  <a href="index.html" class="back-link">← العودة إلى الحجز</a>
+  <h1>⚙️ إدارة مواعيد الرحلات</h1>
+
+  <div class="card">
+    <h3>➕ إضافة موعد جديد</h3>
+    <div class="form-row">
+      <div class="field">
+        <label>الوقت</label>
+        <input type="time" id="newTime">
+      </div>
+      <div class="field">
+        <label>الوجهة</label>
+        <select id="newDest">
+          <option value="الكل">جميع الوجهات</option>
+          <option value="السماوة">السماوة</option>
+          <option value="الناصرية">الناصرية</option>
+          <option value="الحلة">الحلة</option>
+          <option value="بغداد">بغداد</option>
+          <option value="البصرة">البصرة</option>
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 auto;">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" id="addBtn">+ إضافة</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📋 المواعيد الحالية</h3>
+    <div id="scheduleList">
+      <div class="empty-msg">⏳ جاري التحميل...</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- نافذة التعديل -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <h3>✏️ تعديل الموعد</h3>
+    <div class="form-row">
+      <div class="field">
+        <label>الوقت</label>
+        <input type="time" id="editTime">
+      </div>
+      <div class="field">
+        <label>الوجهة</label>
+        <select id="editDest">
+          <option value="الكل">جميع الوجهات</option>
+          <option value="السماوة">السماوة</option>
+          <option value="الناصرية">الناصرية</option>
+          <option value="الحلة">الحلة</option>
+          <option value="بغداد">بغداد</option>
+          <option value="البصرة">البصرة</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="cancelEditBtn">إلغاء</button>
+      <button class="btn btn-success" id="saveEditBtn">💾 حفظ التعديل</button>
+    </div>
+  </div>
+</div>
+
+<!-- قفل كلمة المرور -->
+<div class="password-overlay" id="passwordOverlay">
+  <div class="password-box">
+    <h2>🔐 دخول الإدارة</h2>
+    <p style="color:#a0b4c0;font-size:0.9rem;">أدخل كلمة المرور للوصول إلى لوحة التحكم</p>
+    <input type="password" id="adminPassword" placeholder="كلمة المرور">
+    <button class="btn btn-primary" id="unlockBtn">فتح</button>
+    <div class="error-msg" id="pwdError">⚠️ كلمة المرور غير صحيحة</div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 🔥 Firebase Configuration
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCL4Tu5_tfi3tC1xSBh7VVEQLvmGjil9ZE",
+  authDomain: "skki-31d68.firebaseapp.com",
+  databaseURL: "https://skki-31d68-default-rtdb.firebaseio.com",
+  projectId: "skki-31d68",
+  storageBucket: "skki-31d68.firebasestorage.app",
+  messagingSenderId: "658127810326",
+  appId: "1:658127810326:web:1e3b563423d8ec98d16a37",
+  measurementId: "G-8MX1K0F0NT"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ============================================================
+// 🔐 كلمة المرور
+// ============================================================
+const ADMIN_PASSWORD = 'sikaki2026';
+
+document.getElementById('unlockBtn').addEventListener('click', function() {
+  const input = document.getElementById('adminPassword').value;
+  const error = document.getElementById('pwdError');
+  if (input === ADMIN_PASSWORD) {
+    document.getElementById('passwordOverlay').style.display = 'none';
+    loadSchedule();
+  } else {
+    error.style.display = 'block';
+    setTimeout(() => error.style.display = 'none', 3000);
+  }
+});
+
+document.getElementById('adminPassword').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') document.getElementById('unlockBtn').click();
+});
+
+// ============================================================
+// 📅 تحميل المواعيد
+// ============================================================
+function loadSchedule() {
+  db.ref('schedule').on('value', (snapshot) => {
+    const data = snapshot.val();
+    const container = document.getElementById('scheduleList');
+    
+    if (!data) {
+      container.innerHTML = '<div class="empty-msg">🚫 لا توجد مواعيد مضافة</div>';
+      return;
+    }
+
+    const items = Object.entries(data).map(([key, val]) => ({ key, ...val }));
+    items.sort((a,b) => (a.order || 0) - (b.order || 0));
+
+    container.innerHTML = items.map(item => `
+      <div class="schedule-item">
+        <div class="schedule-info">
+          <span class="time">🕐 ${item.time}</span>
+          <span class="dest">📍 ${item.destination || 'جميع الوجهات'}</span>
+        </div>
+        <div class="schedule-actions">
+          <button class="btn btn-sm btn-warning" onclick="openEditModal('${item.key}')">✏️ تعديل</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSchedule('${item.key}')">✕ حذف</button>
+        </div>
+      </div>
+    `).join('');
+  });
+}
+
+// ============================================================
+// ➕ إضافة موعد
+// ============================================================
+document.getElementById('addBtn').addEventListener('click', function() {
+  const time = document.getElementById('newTime').value;
+  const dest = document.getElementById('newDest').value;
+
+  if (!time) {
+    alert('⚠️ الرجاء اختيار الوقت');
+    return;
+  }
+
+  const newRef = db.ref('schedule').push();
+  newRef.set({
+    time: time,
+    destination: dest,
+    order: Date.now()
+  }).then(() => {
+    document.getElementById('newTime').value = '';
+    document.getElementById('newDest').value = 'الكل';
+    // عرض رسالة نجاح
+    const btn = document.getElementById('addBtn');
+    btn.textContent = '✅ تم الإضافة';
+    setTimeout(() => btn.textContent = '+ إضافة', 2000);
+  }).catch(err => {
+    alert('❌ خطأ في الحفظ: ' + err.message);
+  });
+});
+
+// ============================================================
+// ✏️ فتح نافذة التعديل
+// ============================================================
+let editKey = null;
+
+function openEditModal(key) {
+  editKey = key;
+  db.ref('schedule/' + key).once('value').then((snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      document.getElementById('editTime').value = data.time || '';
+      document.getElementById('editDest').value = data.destination || 'الكل';
+      document.getElementById('editModal').classList.add('active');
+    }
+  });
+}
+
+// ============================================================
+// 💾 حفظ التعديل
+// ============================================================
+document.getElementById('saveEditBtn').addEventListener('click', function() {
+  if (!editKey) return;
+  
+  const time = document.getElementById('editTime').value;
+  const dest = document.getElementById('editDest').value;
+
+  if (!time) {
+    alert('⚠️ الرجاء اختيار الوقت');
+    return;
+  }
+
+  db.ref('schedule/' + editKey).update({
+    time: time,
+    destination: dest
+  }).then(() => {
+    document.getElementById('editModal').classList.remove('active');
+    editKey = null;
+    // عرض رسالة نجاح
+    const btn = document.getElementById('saveEditBtn');
+    btn.textContent = '✅ تم الحفظ';
+    setTimeout(() => btn.textContent = '💾 حفظ التعديل', 2000);
+  }).catch(err => {
+    alert('❌ خطأ في التعديل: ' + err.message);
+  });
+});
+
+// ============================================================
+// ❌ إلغاء التعديل
+// ============================================================
+document.getElementById('cancelEditBtn').addEventListener('click', function() {
+  document.getElementById('editModal').classList.remove('active');
+  editKey = null;
+});
+
+// ============================================================
+// 🗑️ حذف موعد
+// ============================================================
+function deleteSchedule(key) {
+  if (confirm('⚠️ هل أنت متأكد من حذف هذا الموعد؟')) {
+    db.ref('schedule/' + key).remove()
+      .then(() => {
+        // عرض رسالة نجاح
+        console.log('✅ تم الحذف بنجاح');
+      })
+      .catch(err => alert('❌ خطأ في الحذف: ' + err.message));
+  }
+}
+
+// إظهار القفل أولاً
+document.getElementById('passwordOverlay').style.display = 'flex';
+</script>
+</body>
+</html>
